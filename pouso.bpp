@@ -1,0 +1,47 @@
+-- Computador de Bordo B++: Pouso Propulsivo Autonomo (Suicide Burn)
+@realtime 50000
+
+let altitude = 1200.0
+let velocidade = -95.0
+let massa = 3890.0
+let empuxo_max = 85000.0
+let gravidade = 9.81
+let throttle = 0.0
+let dt = 0.001
+
+-- Contrato de seguranca antes da reentrada
+require altitude > 0.0 && massa > 0.0 && empuxo_max > (massa * gravidade)
+
+repeat 50000
+    -- Calcula desaceleracao maxima disponivel
+    let accel_max = (empuxo_max / massa) - gravidade
+    
+    -- Distancia exata necessaria para zerar a velocidade (v^2 / 2a)
+    let dist_frenagem = (velocidade * velocidade) / (2.0 * accel_max)
+
+    -- Se estiver caindo e atingir o ponto critico de Suicide Burn, aciona o motor!
+    if velocidade < 0.0 && altitude <= (dist_frenagem * 1.03)
+        let throttle = clamp_val(dist_frenagem / (altitude + 0.01), 0.0, 1.0)
+    else
+        let throttle = 0.0
+    endif
+
+    -- Fisica do foguete
+    let forca_motor = throttle * empuxo_max
+    let accel_atual = (forca_motor / massa) - gravidade
+    let velocidade = velocidade + (accel_atual * dt)
+    let altitude = altitude + (velocidade * dt)
+
+    -- Tocou o chao!
+    if altitude <= 0.0
+        let altitude = 0.0
+        break
+    endif
+end
+
+-- Garante matematicamente que pousou inteiro (velocidade menor que 3 m/s)
+ensure altitude == 0.0 && velocidade > -3.0 && velocidade <= 0.5
+
+print altitude
+print velocidade
+print throttle
