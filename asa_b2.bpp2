@@ -1,0 +1,49 @@
+-- Computador de Bordo B++2: Estabilizador 3-Eixos Ao Vivo (800 Hz)
+@realtime 25000
+
+vec3 atitude = {0.0, 0.0, 0.0}
+vec3 alvo = {0.0, 0.0, 0.0}
+
+let err_pitch = 0.0
+let err_roll  = 0.0
+let err_yaw   = 0.0
+
+-- Ganhos PID mais firmes para resposta rapida da asa
+let kp = 2.4
+let kd = 0.18
+let dt = 0.00125
+let passo = 0.0
+
+require dt > 0.0
+
+repeat 2400
+    let passo = passo + 1.0
+
+    -- Simula rajada de vento forte jogando a asa para cima e para o lado nos primeiros 400 ciclos
+    if passo <= 400.0
+        vec3 atitude = {atitude.x + 0.035, atitude.y - 0.045, atitude.z + 0.020}
+    endif
+
+    -- PID corrige os 3 eixos a 800 Hz
+    let cmd_pitch = pid_step(alvo.x, atitude.x, err_pitch, kp, kd, dt)
+    let cmd_roll  = pid_step(alvo.y, atitude.y, err_roll,  kp, kd, dt)
+    let cmd_yaw   = pid_step(alvo.z, atitude.z, err_yaw,   kp, kd, dt)
+
+    -- Misturador de Elevons da Asa Voadora
+    let elevon_esq = clamp_val(cmd_pitch + cmd_roll, -25.0, 25.0)
+    let elevon_dir = clamp_val(cmd_pitch - cmd_roll, -25.0, 25.0)
+
+    -- Resposta aerodinamica corrigindo a asa
+    vec3 atitude = {atitude.x + (cmd_pitch * dt * 3.5), atitude.y + (cmd_roll * dt * 3.5), atitude.z + (cmd_yaw * dt * 3.5)}
+
+    -- Mostra o painel de telemetria a cada 400 ciclos (0.5 segundos de voo)
+    if passo == 1.0 || passo == 400.0 || passo == 800.0 || passo == 1200.0 || passo == 2400.0
+        print passo
+        print_vec atitude
+        print elevon_esq
+        print elevon_dir
+    endif
+end
+
+-- Agora a asa nivelou com precisao!
+ensure abs(atitude.x) < 0.2 && abs(atitude.y) < 0.2 && abs(atitude.z) < 0.2

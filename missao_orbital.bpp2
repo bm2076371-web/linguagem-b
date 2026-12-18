@@ -1,0 +1,65 @@
+-- Computador de Bordo B++2-AERO: Subida com Filtro de Kalman, Max-Q e Gimbal TVC
+@realtime 25000
+
+let alt = 0.0
+let vel = 0.0
+let massa = 4200.0
+let massa_seca = 1300.0
+let empuxo_max = 90000.0
+let isp = 340.0
+
+-- Variaveis do Filtro de Kalman e Gimbal TVC
+let angulo_real = 4.5
+let angulo_filtrado = 4.5
+let erro_kalman = 1.0
+let err_pid = -4.5
+let dt = 0.01
+let passo = 0.0
+
+require massa > massa_seca && empuxo_max > (massa * 9.80665)
+
+repeat 3000
+    let passo = passo + 1.0
+
+    -- 1. Simula sensor vibrando com o motor e Filtro de Kalman limpando o sinal
+    let ruido_sensor = angulo_real + (sin(passo * 1.7) * 0.8)
+    let angulo_filtrado = kalman_step(angulo_filtrado, erro_kalman, ruido_sensor, 0.8, 0.05)
+
+    -- 2. PID + Gimbal TVC (motor inclina no maximo +/- 8 graus)
+    let cmd = pid_step(0.0, angulo_filtrado, err_pid, 1.8, 0.35, dt)
+    let angulo_gimbal = tvc_gimbal(cmd, 8.0)
+    let angulo_real = angulo_real + (angulo_gimbal * dt * 2.2)
+
+    -- 3. Calculo de Pressao Dinamica (Max-Q) e Throttle Bucket automatico
+    let pressao_q = max_q(alt, vel)
+    let throttle = 1.0
+    if pressao_q > 25000.0
+        let throttle = 0.65
+    endif
+    if massa <= massa_seca
+        let throttle = 0.0
+    endif
+
+    -- 4. Fisica com arrasto atmosferico real e queima de combustivel
+    let rho = air_density(alt)
+    let arrasto = 0.5 * rho * (vel * vel) * 0.45 * 1.2
+    let empuxo = throttle * empuxo_max
+    let massa = fuel_burn(massa, massa_seca, empuxo, isp, dt)
+
+    let accel = (empuxo - arrasto - (massa * 9.80665)) / massa
+    let vel = vel + (accel * dt)
+    let alt = alt + (vel * dt)
+
+    -- Painel de telemetria a cada 10 segundos de voo (1000 passos)
+    if passo == 1000.0 || passo == 2000.0 || passo == 3000.0
+        let dv_restante = delta_v(isp, massa, massa_seca)
+        print passo
+        print alt
+        print vel
+        print pressao_q
+        print angulo_filtrado
+        print dv_restante
+    endif
+end
+
+ensure alt > 5000.0 && abs(angulo_filtrado) < 0.1

@@ -27,28 +27,8 @@ inline std::string transpileBPP2(const std::string& source) {
     }
 
     std::stringstream out;
-    out << "#include <cstdio>\n#include <cmath>\n#include <chrono>\n#include <cstdlib>\n\n";
-    out << "struct Vec3 { double x, y, z; };\n";
-    out << "inline Vec3 vadd(Vec3 a, Vec3 b) { return {a.x+b.x, a.y+b.y, a.z+b.z}; }\n";
-    out << "inline Vec3 vsub(Vec3 a, Vec3 b) { return {a.x-b.x, a.y-b.y, a.z-b.z}; }\n";
-    out << "inline Vec3 vmul(Vec3 a, double s) { return {a.x*s, a.y*s, a.z*s}; }\n";
-    out << "inline double vmag(Vec3 a) { return std::sqrt(a.x*a.x + a.y*a.y + a.z*a.z); }\n";
-    out << "inline double clamp_val(double v, double lo, double hi) { return v < lo ? lo : (v > hi ? hi : v); }\n";
-    out << "inline double pid_step(double target, double current, double& last_err, double kp, double kd, double dt) {\n";
-    out << "    if (!(dt > 0.000001)) dt = 0.01;\n";
-    out << "    double err = target - current;\n";
-    out << "    if (last_err == 0.0) last_err = err;\n";
-    out << "    double deriv = (err - last_err) / dt;\n";
-    out << "    last_err = err;\n";
-    out << "    return clamp_val((err * kp) + (deriv * kd), -50.0, 50.0);\n";
-    out << "}\n";
-    out << "inline double fuel_burn(double mass, double dry_mass, double thrust, double isp, double dt) {\n";
-    out << "    if (mass <= dry_mass || thrust <= 0.0) return dry_mass;\n";
-    out << "    double m_dot = thrust / (isp * 9.80665);\n";
-    out << "    double next_m = mass - (m_dot * dt);\n";
-    out << "    return next_m < dry_mass ? dry_mass : next_m;\n";
-    out << "}\n\n";
-
+    out << "#include <cstdio>\n#include <chrono>\n#include <cstdlib>\n";
+    out << "#include \"aero_math.hpp\"\n\n";
     out << "int main() {\n";
     out << "    long long max_rt_us = 1000000;\n";
     out << "    FILE* blackbox = nullptr;\n";
