@@ -1,0 +1,54 @@
+
+#include <iostream>
+#include <chrono>
+#include <cmath>
+#include <iomanip>
+#include <cstdint>
+
+int main() {
+    using namespace std::chrono;
+
+    constexpr double ALTITUDE_INICIAL = 500.0;
+    constexpr double LIMITE_US = 20000.0;
+
+    double altitude = ALTITUDE_INICIAL;
+    double velocidade = 0.0;
+    double aceleracao = -9.81;
+    double dt = 0.001;
+
+    auto inicio = steady_clock::now();
+
+    // Simulação de um ciclo de controle de voo
+    velocidade += aceleracao * dt;
+    altitude += velocidade * dt;
+
+    // Validação dos dados de telemetria
+    bool dados_validos = std::isfinite(altitude)
+                      && std::isfinite(velocidade);
+
+    auto fim = steady_clock::now();
+
+    double tempo_us =
+        duration<double, std::micro>(fim - inicio).count();
+
+    std::cout << std::fixed << std::setprecision(4);
+
+    std::cout << "[B++ AVIONICS] altitude = "
+              << altitude << "\n";
+
+    std::cout << "[B++ AVIONICS] velocidade = "
+              << velocidade << "\n";
+
+    std::cout << "[B++ EXEC] Tempo de execucao: "
+              << tempo_us << " us\n";
+
+    if (dados_validos && tempo_us <= LIMITE_US) {
+        std::cout << "[B++ OK] Tempo Real Verificado"
+                  << " (Limite: " << LIMITE_US << " us)\n";
+    } else {
+        std::cout << "[B++ FAIL] Falha de validacao\n";
+    }
+
+    return dados_validos ? 0 : 1;
+}
+

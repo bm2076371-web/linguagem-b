@@ -1,0 +1,43 @@
+@realtime 50000
+blackbox voo_log.csv
+
+vec3 pos = {0.0, 0.0, 0.0}
+vec3 vel = {0.0, 0.0, 0.0}
+let massa = 3890.0
+let massa_seca = 1400.0
+let empuxo_max = 65000.0
+let isp = 330.0
+let pitch = 12.0
+let erro_pitch = 0.0
+let dt = 0.01
+
+require massa > massa_seca && empuxo_max > (massa * 9.81)
+
+repeat 1500
+    -- PID estabiliza o foguete para 0 graus (vertical)
+    let correcao = pid_step(0.0, pitch, erro_pitch, 0.05, 1.0, dt)
+    let pitch = pitch + (correcao * dt * 10.0)
+
+    -- Queima combustivel se ainda houver no tanque
+    let throttle = 1.0
+    if massa <= massa_seca
+        let throttle = 0.0
+    endif
+    let empuxo_atual = throttle * empuxo_max
+    let massa = fuel_burn(massa, massa_seca, empuxo_atual, isp, dt)
+
+    -- Vetor de aceleracao 3D (X lateral pelo angulo, Y vertical)
+    let rad = pitch * 0.0174533
+    vec3 accel = {(empuxo_atual * sin(rad)) / massa, ((empuxo_atual * cos(rad)) / massa) - 9.81, 0.0}
+    vec3 vel = vadd(vel, vmul(accel, dt))
+    vec3 pos = vadd(pos, vmul(vel, dt))
+
+    log pos.y vel.y massa
+end
+
+ensure pos.y > 0.0 && massa >= massa_seca
+
+print_vec pos
+print_vec vel
+print massa
+print pitch

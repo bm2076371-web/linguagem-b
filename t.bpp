@@ -1,0 +1,27 @@
+@realtime 50000
+let altitude = 1200.0
+let velocidade = -95.0
+let massa = 3890.0
+let empuxo_max = 85000.0
+let gravidade = 9.81
+let dt = 0.001
+
+require altitude > 0.0 && massa > 0.0
+repeat 50000
+    let accel_max = (empuxo_max / massa) - gravidade
+    let dist_frenagem = (velocidade * velocidade) / (2.0 * accel_max)
+    if velocidade < 0.0 && altitude <= (dist_frenagem * 1.03)
+        let throttle = clamp_val(dist_frenagem / (altitude + 0.01), 0.0, 1.0)
+    else
+        let throttle = 0.0
+    endif
+    let velocidade = velocidade + (((throttle * empuxo_max) / massa - gravidade) * dt)
+    let altitude = altitude + (velocidade * dt)
+    if altitude <= 0.0
+        let altitude = 0.0
+        break
+    endif
+end
+ensure altitude == 0.0 && velocidade > -3.0
+print altitude
+print velocidade

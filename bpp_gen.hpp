@@ -2,25 +2,40 @@
 #include <string>
 #include <sstream>
 #include <unordered_set>
+#include <vector>
 
 inline std::string transpileBPP(const std::string& source) {
+    std::unordered_set<std::string> allVars;
+    std::vector<std::string> lines;
+    std::istringstream scan(source);
+    std::string rawLine;
+
+    while (std::getline(scan, rawLine)) {
+        lines.push_back(rawLine);
+        size_t f = rawLine.find_first_not_of(" \t");
+        if (f == std::string::npos) continue;
+        std::string l = rawLine.substr(f);
+        if (l.rfind("let ", 0) == 0) {
+            std::istringstream iss(l);
+            std::string cmd, name; iss >> cmd >> name;
+            if (!name.empty()) allVars.insert(name);
+        }
+    }
+
     std::stringstream out;
     out << "#include <cstdio>\n#include <cmath>\n#include <chrono>\n#include <cstdlib>\n\n";
     out << "inline double clamp_val(double v, double lo, double hi) { return v < lo ? lo : (v > hi ? hi : v); }\n\n";
     out << "int main() {\n";
     out << "    long long max_rt_us = 1000000;\n";
+    for (const auto& v : allVars) out << "    double " << v << " = 0.0;\n";
     out << "    auto t1 = std::chrono::high_resolution_clock::now();\n";
 
-    std::unordered_set<std::string> declared;
-    std::istringstream stream(source);
-    std::string line;
     int lineNum = 0;
-
-    while (std::getline(stream, line)) {
+    for (const auto& raw : lines) {
         lineNum++;
-        size_t f = line.find_first_not_of(" \t");
+        size_t f = raw.find_first_not_of(" \t");
         if (f == std::string::npos) continue;
-        line = line.substr(f);
+        std::string line = raw.substr(f);
         if (line.substr(0, 2) == "--") continue;
 
         std::istringstream iss(line);
@@ -37,12 +52,7 @@ inline std::string transpileBPP(const std::string& source) {
             out << "    if (!(" << cond << ")) { std::printf(\"[B++ ABORT] Falha de Pos-Condicao (Linha " << lineNum << "):" << cond << "\\n\"); return 3; }\n";
         } else if (cmd == "let") {
             std::string name, eq, rest; iss >> name >> eq; std::getline(iss, rest);
-            if (declared.find(name) == declared.end()) {
-                out << "    double " << name << " =" << rest << ";\n";
-                declared.insert(name);
-            } else {
-                out << "    " << name << " =" << rest << ";\n";
-            }
+            out << "    " << name << " =" << rest << ";\n";
             out << "    if (std::isnan(" << name << ") || std::isinf(" << name << ")) { std::printf(\"[B++ FAULT] Erro matematico NaN/Inf em '" << name << "'!\\n\"); return 4; }\n";
         } else if (cmd == "repeat") {
             std::string n; iss >> n;

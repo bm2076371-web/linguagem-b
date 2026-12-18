@@ -1,0 +1,3 @@
+@realtime 20000
+let altitude = 500.0
+print altitude

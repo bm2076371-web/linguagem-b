@@ -1,0 +1,23 @@
+@realtime 20000
+
+let altitude = 1000.0
+let velocidade = -10.0
+let gravidade = 9.81
+let dt = 0.01
+
+require altitude > 0.0
+
+repeat 1000
+    let velocidade = velocidade - (gravidade * dt)
+    let altitude = altitude + (velocidade * dt)
+
+    if altitude <= 0.0
+        let altitude = 0.0
+        break
+    endif
+end
+
+ensure altitude >= 0.0
+
+print altitude
+print velocidade

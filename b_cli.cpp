@@ -28,7 +28,7 @@ int main(int argc, char* argv[]) {
         cmd = "b20 run " + std::string(argv[2]) + " " + std::string(argv[3]);
     } else if (mode == "plus" && argc >= 4) {
         cmd = "bplus " + std::string(argv[2]) + " " + std::string(argv[3]);
-    } else if (mode == "pp" && argc >= 4) {
+    } else if (mode == "pp2") { cmd = "bpp2 " + std::string(argv[2]) + " " + std::string(argv[3]); } else if (mode == "pp" && argc >= 4) {
         cmd = "bpp " + std::string(argv[2]) + " " + std::string(argv[3]);
     } else if (mode == "sig-lock" && argc >= 5) {
         uint8_t key = static_cast<uint8_t>(std::hash<std::string>{}(argv[4]) & 0xFF);
