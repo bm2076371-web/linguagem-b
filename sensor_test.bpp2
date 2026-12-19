@@ -1,0 +1,36 @@
+@realtime 20000
+
+-- Funcao propria igual no C++20 para converter angulo em pulso PWM de servo
+fn angulo_para_pwm(graus) -> double {
+    return 1500.0 + (clamp_val(graus, -15.0, 15.0) * 33.33);
+}
+
+connect_sensor /dev/ttyUSB0
+
+let tempo = 0.0
+let dt = 0.002
+let pitch_filtrado = 0.0
+let erro_kalman = 1.0
+let err_pid = 0.0
+
+repeat 1000
+    let tempo = tempo + dt
+
+    -- Le o sensor giroscopio real (ou bancada HIL se o cabo estiver desconectado)
+    @cpp auto imu = bus.read_imu(tempo);
+    let leitura_pitch = imu.pitch
+
+    -- Filtra vibracao e calcula PID
+    let pitch_filtrado = kalman_step(pitch_filtrado, erro_kalman, leitura_pitch, 0.5, 0.05)
+    let correcao = pid_step(0.0, pitch_filtrado, err_pid, 2.5, 0.2, dt)
+
+    -- Converte para sinal PWM real (1000us a 2000us) e envia para o servo do motor (Canal 1)
+    let pwm_servo = angulo_para_pwm(correcao)
+    servo_pwm 1 pwm_servo
+end
+
+ensure pwm_servo >= 1000.0 && pwm_servo <= 2000.0
+
+print leitura_pitch
+print pitch_filtrado
+print pwm_servo

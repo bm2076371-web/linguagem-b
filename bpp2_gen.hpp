@@ -6,15 +6,44 @@
 
 inline std::string transpileBPP2(const std::string& source) {
     std::unordered_set<std::string> numVars, vecVars;
-    std::vector<std::string> lines;
+    std::vector<std::string> lines, topDefs;
     std::istringstream scan(source);
     std::string rawLine;
+    bool inFuncOrStruct = false;
 
     while (std::getline(scan, rawLine)) {
-        lines.push_back(rawLine);
         size_t f = rawLine.find_first_not_of(" \t\r\n");
-        if (f == std::string::npos) continue;
-        std::string l = rawLine.substr(f);
+        std::string l = (f == std::string::npos) ? "" : rawLine.substr(f);
+
+        if (l.rfind("fn ", 0) == 0 || l.rfind("struct ", 0) == 0) {
+            inFuncOrStruct = true;
+            if (l.rfind("fn ", 0) == 0) {
+                // Converte 'fn nome(args) -> tipo {' para 'double nome(args) {'
+                size_t p1 = l.find('('), p2 = l.find(')'), arrow = l.find("->"), brace = l.find('{');
+                std::string fname = l.substr(3, p1 - 3);
+                std::string rawArgs = l.substr(p1 + 1, p2 - p1 - 1);
+                std::string args, tok; std::stringstream ss(rawArgs);
+                while (std::getline(ss, tok, ',')) {
+                    size_t a = tok.find_first_not_of(" ");
+                    if (a != std::string::npos) {
+                        if (!args.empty()) args += ", ";
+                        args += "double " + tok.substr(a);
+                    }
+                }
+                std::string ret = (arrow != std::string::npos) ? l.substr(arrow + 2, brace - (arrow + 2)) : "void";
+                topDefs.push_back(ret + " " + fname + "(" + args + ") {");
+            } else {
+                topDefs.push_back(l);
+            }
+            continue;
+        }
+        if (inFuncOrStruct) {
+            topDefs.push_back(rawLine);
+            if (l == "}" || l == "};") inFuncOrStruct = false;
+            continue;
+        }
+
+        lines.push_back(rawLine);
         if (l.rfind("let ", 0) == 0) {
             std::istringstream iss(l);
             std::string cmd, name; iss >> cmd >> name;
@@ -28,10 +57,13 @@ inline std::string transpileBPP2(const std::string& source) {
 
     std::stringstream out;
     out << "#include <cstdio>\n#include <chrono>\n#include <cstdlib>\n";
-    out << "#include \"aero_math.hpp\"\n\n";
-    out << "int main() {\n";
+    out << "#include \"aero_math.hpp\"\n#include \"hardware_io.hpp\"\n\n";
+    for (const auto& d : topDefs) out << d << "\n";
+
+    out << "\nint main() {\n";
     out << "    long long max_rt_us = 1000000;\n";
     out << "    FILE* blackbox = nullptr;\n";
+    out << "    FlightBus bus;\n";
     for (const auto& v : numVars) out << "    double " << v << " = 0.0;\n";
     for (const auto& v : vecVars) out << "    Vec3 " << v << " = {0.0, 0.0, 0.0};\n";
     out << "    auto t1 = std::chrono::high_resolution_clock::now();\n";
@@ -49,6 +81,16 @@ inline std::string transpileBPP2(const std::string& source) {
 
         if (cmd == "@realtime") {
             long long limit; iss >> limit; out << "    max_rt_us = " << limit << ";\n";
+        } else if (cmd == "@cpp") {
+            std::string rawCpp; std::getline(iss, rawCpp);
+            out << "    " << rawCpp << "\n";
+        } else if (cmd == "connect_sensor") {
+            std::string port; iss >> port;
+            out << "    bool hw_ok = bus.connect(\"" << port << "\");\n";
+            out << "    std::printf(\"[B++2 BUS] Porta %s -> %s\\n\", \"" << port << "\", hw_ok ? \"CONECTADA\" : \"MODO BANCADA HIL\");\n";
+        } else if (cmd == "servo_pwm") {
+            std::string ch, val; iss >> ch >> val;
+            out << "    bus.send_actuator(" << ch << ", " << val << ");\n";
         } else if (cmd == "blackbox") {
             std::string fname; iss >> fname;
             out << "    blackbox = std::fopen(\"" << fname << "\", \"w\");\n";
@@ -89,7 +131,7 @@ inline std::string transpileBPP2(const std::string& source) {
     out << "    auto t2 = std::chrono::high_resolution_clock::now();\n";
     out << "    auto us = std::chrono::duration_cast<std::chrono::microseconds>(t2 - t1).count();\n";
     out << "    if (us > max_rt_us) { std::printf(\"[B++2 REALTIME VIOLATION] Excedeu %lld us!\\n\", max_rt_us); return 5; }\n";
-    out << "    std::printf(\"[B++2 OK] Missao Concluida em %lld us (Limite: %lld us)\\n\", us, max_rt_us);\n";
+    out << "    std::printf(\"[B++2 OK] Tempo Real Verificado: %lld us (Limite: %lld us)\\n\", us, max_rt_us);\n";
     out << "    return 0;\n}\n";
     return out.str();
 }
