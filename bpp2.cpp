@@ -13,9 +13,10 @@ int main(int argc, char* argv[]) {
     tmp << transpileBPP2(buf.str());
     tmp.close();
 
-    std::string cmd = "clang++ -O3 -march=native -std=c++20 .bpp2_flight.cpp -o " + std::string(argv[2]);
+    // Otimizacao maxima ARM64: LTO, Loop Unrolling, FMA e NEON SIMD
+    std::string cmd = "clang++ -O3 -mcpu=native -flto -funroll-loops -ffp-contract=fast -fno-math-errno -std=c++20 .bpp2_flight.cpp -o " + std::string(argv[2]);
     int res = std::system(cmd.c_str());
     std::remove(".bpp2_flight.cpp");
-    if (res == 0) std::cout << "[B++2] Computador de Voo Compilado -> ./" << argv[2] << "\n";
+    if (res == 0) std::cout << "[B++2-TURBO] Binario ARM64 Ultra-Otimizado -> ./" << argv[2] << "\n";
     return res;
 }

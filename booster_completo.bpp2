@@ -1,0 +1,91 @@
+@turbo
+@realtime 80000
+blackbox booster_telemetria.csv
+
+fn calcular_pwm_gimbal(graus) -> double {
+    return 1500.0 + (clamp_val(graus, -12.0, 12.0) * 41.66);
+}
+
+connect_sensor /dev/ttyUSB0
+
+let alt = 0.0
+let vel = 0.0
+let massa = 4500.0
+let massa_reserva = 1850.0
+let massa_seca = 1350.0
+let empuxo_max = 95000.0
+let isp = 335.0
+let fase = 1.0
+
+let pitch = 3.5
+let pitch_filtrado = 3.5
+let err_kalman = 1.0
+let err_pid = -3.5
+let dt = 0.005
+let passo = 0.0
+
+require massa > massa_seca && empuxo_max > (massa * 9.80665)
+
+repeat 25000
+    let passo = passo + 1.0
+    let tempo = passo * dt
+
+    @cpp auto imu = bus.read_imu(tempo);
+    let sensor_pitch = pitch + (imu.pitch * 0.4)
+    let pitch_filtrado = kalman_step(pitch_filtrado, err_kalman, sensor_pitch, 0.5, 0.05)
+    let cmd_gimbal = pid_step(0.0, pitch_filtrado, err_pid, 2.2, 0.35, dt)
+    let ang_gimbal = tvc_gimbal(cmd_gimbal, 10.0)
+    let pitch = pitch + (ang_gimbal * dt * 2.5)
+    let pwm_tvc = calcular_pwm_gimbal(ang_gimbal)
+    servo_pwm 1 pwm_tvc
+
+    let throttle = 0.0
+    let q = max_q(alt, vel)
+
+    if fase == 1.0
+        let throttle = 1.0
+        if q > 22000.0
+            let throttle = 0.65
+        endif
+        if massa <= massa_reserva
+            let fase = 2.0
+            let throttle = 0.0
+            print tempo
+            print alt
+            print vel
+        endif
+    else
+        if vel < 0.0 && massa > massa_seca
+            let accel_pouso = (empuxo_max / massa) - 9.80665
+            let dist_parada = (vel * vel) / (2.0 * accel_pouso)
+            if alt <= (dist_parada * 1.04)
+                let throttle = clamp_val(dist_parada / (alt + 0.01), 0.0, 1.0)
+            endif
+        endif
+    endif
+
+    let rho = air_density(alt)
+    let arrasto = 0.5 * rho * (vel * abs(vel)) * 0.45 * 1.2
+    let empuxo = throttle * empuxo_max
+    let massa = fuel_burn(massa, massa_seca, empuxo, isp, dt)
+
+    let accel = (empuxo - arrasto - (massa * 9.80665)) / massa
+    let vel = vel + (accel * dt)
+    let alt = alt + (vel * dt)
+
+    log alt vel q
+
+    if fase == 2.0 && alt <= 0.0
+        let alt = 0.0
+        break
+    endif
+end
+
+ensure alt == 0.0 && vel > -3.0 && abs(pitch_filtrado) < 0.2
+
+print tempo
+print alt
+print vel
+print massa
+print pitch_filtrado
+print pwm_tvc
